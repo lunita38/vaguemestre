@@ -6,9 +6,9 @@ Le vaguemestre est la personne chargée de distribuer le courrier. Celui-ci lit 
 
 Il travaille avec [Parcel Aggregator](https://github.com/ha-parcel-integrations/ha-parcel-aggregator) et les intégrations de transporteurs de la même famille, qui font le suivi. Projet indépendant de cette famille.
 
-## Dernière version : 0.1.1
+## Dernière version : 0.1.2
 
-**Plusieurs adresses Gmail.** Sur la page de l'intégration, « Ajouter une adresse Gmail » : elle partage les réglages, la liste, le compteur et les fusions de la première. Un colis annoncé aux deux n'est ajouté qu'une fois. Le détail est dans le [CHANGELOG](CHANGELOG.md).
+La fraîcheur des sources, dans la carte, montre aussi UPS et DHL, et n'affiche plus d'échec quand un transporteur n'a encore aucun colis à relever. Le détail est dans le [CHANGELOG](CHANGELOG.md).
 
 ## Installation
 
