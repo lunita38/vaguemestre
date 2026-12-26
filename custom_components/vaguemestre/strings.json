@@ -57,7 +57,7 @@
       "notification_invalide": "This action is not valid."
     },
     "abort": {
-      "already_configured": "This account is already configured.",
+      "autre_adresse": "Vaguemestre is already installed. To read another address, open its page in Devices & services, then “Add a Gmail address”.",
       "reauth_successful": "Password saved.",
       "reconfigure_successful": "Password saved."
     }
@@ -89,6 +89,45 @@
       "aucun_transporteur": "At least one carrier must remain.",
       "etiquette_vide": "Give the label a name.",
       "notification_invalide": "This action is not valid."
+    }
+  },
+  "config_subentries": {
+    "compte": {
+      "initiate_flow": {
+        "user": "Add a Gmail address",
+        "reconfigure": "App password"
+      },
+      "entry_type": "Gmail account",
+      "step": {
+        "user": {
+          "title": "Add a Gmail address",
+          "description": "This address shares the settings, list, counter and merges of the first one. It needs its own app password, created with that Google account: myaccount.google.com/apppasswords",
+          "data": {
+            "username": "Gmail address",
+            "password": "App password"
+          },
+          "data_description": {
+            "password": "It stays in Home Assistant."
+          }
+        },
+        "reconfigure": {
+          "title": "App password",
+          "description": "New app password for {compte}.",
+          "data": {
+            "password": "App password"
+          }
+        }
+      },
+      "error": {
+        "invalid_auth": "Gmail refused this address or app password.",
+        "cannot_connect": "Gmail is not responding. Try again in a few minutes.",
+        "dossier": "The “All Mail” folder is not visible. In Gmail on a computer: Settings > Labels > All Mail > Show in IMAP."
+      },
+      "abort": {
+        "already_configured": "This address is already configured.",
+        "reconfigure_successful": "Password saved.",
+        "pas_demarre": "Vaguemestre is not running. Try again once it is."
+      }
     }
   },
   "selector": {

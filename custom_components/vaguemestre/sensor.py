@@ -48,6 +48,7 @@ CAPTEURS = (
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
         valeur=lambda f: f.data,
+        attributs=lambda f: {"comptes": dict(f.etats)},
     ),
     Description(
         key="mails_non_reconnus",
@@ -90,7 +91,7 @@ async def async_setup_entry(
 class Capteur(CoordinatorEntity[Vaguemestre], SensorEntity):
     _attr_has_entity_name = True
     # Longues listes et numéros de colis : jamais dans l'historique.
-    _unrecorded_attributes = frozenset({"fusions", "commandes", "mails", "liste", "compteur"})
+    _unrecorded_attributes = frozenset({"fusions", "commandes", "mails", "liste", "compteur", "comptes"})
     entity_description: Description
 
     def __init__(self, facteur: Vaguemestre, description: Description) -> None:

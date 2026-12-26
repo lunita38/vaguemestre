@@ -12,7 +12,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Context, HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_track_state_change_event
@@ -38,7 +38,7 @@ def memoire_vide() -> dict[str, Any]:
     return {
         "traites": {},  # identifiant Gmail → jour de lecture
         "essais": {},  # identifiant Gmail → nombre d'échecs
-        "historique_lu": False,  # la toute première lecture n'agit jamais
+        "comptes_lus": [],  # adresses déjà lues : la toute première lecture n'agit jamais
         "importe": False,  # anciennes entrées reprises
         "fusions": [],
         "commandes": [],
@@ -61,6 +61,7 @@ class Vaguemestre(DataUpdateCoordinator[datetime]):
         )
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{c.DOMAIN}.{entry.entry_id}")
         self.memoire = memoire_vide()
+        self.etats: dict[str, str] = {}  # adresse → résultat de la dernière lecture
         self._relire = 0
         self._notification: Script | None = None
         self._verrou_entretien = asyncio.Lock()
@@ -85,6 +86,12 @@ class Vaguemestre(DataUpdateCoordinator[datetime]):
         ignores = self.config_entry.options.get(c.CONF_IGNORES) or []
         return [cle for cle in TRANSPORTEURS if cle not in ignores]
 
+    @property
+    def comptes(self) -> dict[str, str]:
+        """Adresse → mot de passe : le compte de départ, puis ceux ajoutés ensuite."""
+        ajoutes = [s.data for s in self.config_entry.subentries.values() if s.subentry_type == c.SOUS_ENTREE_COMPTE]
+        return {d[CONF_USERNAME]: d[CONF_PASSWORD] for d in (self.config_entry.data, *ajoutes)}
+
     def _jour(self, avant: int = 0) -> str:
         return (dt_util.now() - timedelta(days=avant)).date().isoformat()
 
@@ -96,6 +103,9 @@ class Vaguemestre(DataUpdateCoordinator[datetime]):
 
     async def async_demarrer(self) -> None:
         self.memoire = memoire_vide() | (await self._store.async_load() or {})
+        if self.memoire.pop("historique_lu", False):  # mémoire de la 0.1.0, à une seule adresse
+            self.memoire["comptes_lus"].append(self.config_entry.data[CONF_USERNAME])
+        self.memoire["comptes_lus"] = [a for a in self.memoire["comptes_lus"] if a in self.comptes]
         await self._preparer_notification()
         if not self.observation and not self.memoire["importe"]:
             await self.async_importer()
@@ -165,9 +175,6 @@ class Vaguemestre(DataUpdateCoordinator[datetime]):
 
     # --- Lecture des mails ------------------------------------------------------------------
 
-    def _gmail(self) -> Gmail:
-        return Gmail(self.config_entry.data[CONF_USERNAME], self.config_entry.data[CONF_PASSWORD])
-
     async def async_relire(self, jours: int) -> None:
         """Relit les mails des derniers jours, même déjà traités."""
         self._relire = jours
@@ -177,38 +184,61 @@ class Vaguemestre(DataUpdateCoordinator[datetime]):
         if not self._pret():
             _LOGGER.debug("Parcel Aggregator n'est pas prêt : lecture remise à la prochaine fois")
             return self.data
-        try:
-            await self._lire_les_mails()
-        except IdentifiantsRefuses as err:
-            raise ConfigEntryAuthFailed("Gmail refuse l'adresse ou le mot de passe d'application") from err
-        except DossierIntrouvable as err:
-            raise UpdateFailed(
-                "Le dossier « Tous les messages » n'est pas visible : dans Gmail, Paramètres > Libellés, "
-                "coche « Afficher dans IMAP »"
-            ) from err
-        except ErreurGmail as err:
-            raise UpdateFailed(f"Gmail ne répond pas : {err}") from err
+        mails: set[str] = set()
+        erreurs: dict[str, str] = {}
+        for adresse, mdp in self.comptes.items():
+            # Un compte en panne n'empêche pas de lire les autres.
+            try:
+                mails |= await self._lire_un_compte(adresse, mdp)
+            except IdentifiantsRefuses:
+                erreurs[adresse] = "Gmail refuse le mot de passe d'application"
+                self.config_entry.async_start_reauth(self.hass, data={CONF_USERNAME: adresse})
+            except DossierIntrouvable:
+                erreurs[adresse] = (
+                    "le dossier « Tous les messages » n'est pas visible : dans Gmail, Paramètres > Libellés, "
+                    "coche « Afficher dans IMAP »"
+                )
+            except ErreurGmail as err:
+                erreurs[adresse] = f"Gmail ne répond pas ({err})"
+        self._relire = 0
+        self._signaler(erreurs)
+        if len(erreurs) == len(self.comptes):
+            raise UpdateFailed(" ; ".join(dict.fromkeys(erreurs.values())))
+        if not erreurs:
+            await self._oublier_vieux_mails(mails)
         return dt_util.utcnow()
 
-    async def _lire_les_mails(self) -> None:
-        domaines = {d for t in self.transporteurs for d in TRANSPORTEURS[t].recherche}
-        async with self._gmail() as gmail:
-            if self._relire:
-                for ident in await gmail.chercher(domaines, self._relire):
-                    self.memoire["traites"].pop(ident, None)
-                self._relire = 0
-            mails = await gmail.chercher(domaines, c.JOURS_DE_MAILS)
-            nouveaux = [(i, uid) for i, uid in mails.items() if i not in self.memoire["traites"]]
-            historique = not self.memoire["historique_lu"]
-            for ident, uid in nouveaux:
-                await self._traiter(gmail, ident, uid, historique)
+    def _signaler(self, erreurs: dict[str, str]) -> None:
+        etats = {adresse: erreurs.get(adresse, "ok") for adresse in self.comptes}
+        for rang, (adresse, etat) in enumerate(etats.items(), 1):
+            if etat != "ok" and self.etats.get(adresse) != etat:
+                _LOGGER.warning("Adresse n° %s non lue : %s", rang, etat)
+        self.etats = etats
+
+    async def _oublier_vieux_mails(self, mails: set[str]) -> None:
         limite = self._jour(c.JOURS_DE_MAILS * 3)
         perimes = [i for i, jour in self.memoire["traites"].items() if jour < limite and i not in mails]
         for ident in perimes:
             del self.memoire["traites"][ident]
-        if nouveaux or perimes or historique:
-            self.memoire["historique_lu"] = True
+        if perimes:
             await self.async_enregistrer()
+
+    async def _lire_un_compte(self, adresse: str, mdp: str) -> set[str]:
+        """Lit les nouveaux mails d'une adresse et renvoie tous ceux qui y sont encore."""
+        domaines = {d for t in self.transporteurs for d in TRANSPORTEURS[t].recherche}
+        async with Gmail(adresse, mdp) as gmail:
+            if self._relire:
+                for ident in await gmail.chercher(domaines, self._relire):
+                    self.memoire["traites"].pop(ident, None)
+            mails = await gmail.chercher(domaines, c.JOURS_DE_MAILS)
+            historique = adresse not in self.memoire["comptes_lus"]
+            for ident, uid in mails.items():
+                if ident not in self.memoire["traites"]:
+                    await self._traiter(gmail, ident, uid, historique)
+        if historique:
+            self.memoire["comptes_lus"].append(adresse)
+            await self.async_enregistrer()
+        return set(mails)
 
     async def _traiter(self, gmail: Gmail, ident: str, uid: str, historique: bool) -> None:
         mail = ouvrir(await gmail.lire(uid))

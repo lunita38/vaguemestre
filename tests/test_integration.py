@@ -1,7 +1,7 @@
 """De bout en bout, avec un faux Gmail et de fausses intégrations de transporteurs."""
 
 import pytest
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.core import SupportsResponse
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -302,6 +302,94 @@ async def test_formulaires(hass, faux_gmail, maison):
     r = await hass.config_entries.options.async_configure(r["flow_id"], OPTIONS)
     assert r["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
+
+
+AUTRE = {"username": "autre@example.com", "password": "efgh efgh efgh efgh"}
+
+
+async def ajouter_adresse(hass, entry, compte=AUTRE):
+    r = await hass.config_entries.subentries.async_init((entry.entry_id, "compte"), context={"source": SOURCE_USER})
+    r = await hass.config_entries.subentries.async_configure(r["flow_id"], compte)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return r
+
+
+async def test_deux_adresses(hass, faux_gmail, maison):
+    f = await installer(hass)
+    entry = f.config_entry
+    boite = faux_gmail.autre_boite(AUTRE["username"], "efghefghefghefgh")
+    ancien = boite.recevoir(COLISSIMO, "Votre colis", "Colis 6A12345678901")
+    mauvais = await ajouter_adresse(hass, entry, AUTRE | {"password": "non"})
+    assert mauvais["errors"] == {"base": "invalid_auth"}
+    assert (await ajouter_adresse(hass, entry))["type"] is FlowResultType.CREATE_ENTRY
+    f = entry.runtime_data
+    # La première lecture de la nouvelle adresse n'agit pas, même hors observation.
+    assert maison.suivis == [] and not ancien["lu"]
+    faux_gmail.recevoir(COLISSIMO, "Votre colis", "Colis 6A12345678902")
+    neuf = boite.recevoir(COLISSIMO, "Votre colis", "Colis 6A12345678903")
+    # Le même colis annoncé aux deux adresses n'est ajouté qu'une fois.
+    double = boite.recevoir(COLISSIMO, "Votre colis", "Colis 6A12345678902")
+    await f.async_refresh()
+    assert [s["tracking_code"] for s in maison.suivis] == ["6A12345678902", "6A12345678903"]
+    assert neuf["etiquettes"] == double["etiquettes"] == {"Colis"}
+    assert (await ajouter_adresse(hass, entry))["reason"] == "already_configured"
+    r = await hass.config_entries.flow.async_init(c.DOMAIN, context={"source": SOURCE_USER})
+    assert r["reason"] == "autre_adresse"
+
+
+async def test_une_adresse_en_panne_n_arrete_pas_l_autre(hass, faux_gmail, maison):
+    f = await installer(hass)
+    entry = f.config_entry
+    boite = faux_gmail.autre_boite(AUTRE["username"], "efghefghefghefgh")
+    await ajouter_adresse(hass, entry)
+    f = entry.runtime_data
+    boite.mdp = "nouveau"
+    faux_gmail.recevoir(COLISSIMO, "Votre colis", "Colis 6A12345678901")
+    await f.async_refresh()
+    await hass.async_block_till_done()
+    assert len(maison.suivis) == 1 and f.last_update_success
+    comptes = hass.states.get("sensor.vaguemestre_last_check").attributes["comptes"]
+    assert comptes["test@example.com"] == "ok" and comptes[AUTRE["username"]] != "ok"
+    flux = hass.config_entries.flow.async_progress()
+    assert flux[0]["context"]["source"] == "reauth"
+    r = await hass.config_entries.flow.async_configure(flux[0]["flow_id"], {"password": "nouveau"})
+    assert r["reason"] == "reauth_successful"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data["password"] == "abcd abcd abcd abcd"
+    assert entry.runtime_data.comptes[AUTRE["username"]] == "nouveau"
+    assert set(entry.runtime_data.etats.values()) == {"ok"}
+
+
+async def test_changer_le_mot_de_passe_puis_retirer_l_adresse(hass, faux_gmail, maison):
+    entry = (await installer(hass)).config_entry
+    boite = faux_gmail.autre_boite(AUTRE["username"], "efghefghefghefgh")
+    await ajouter_adresse(hass, entry)
+    ident = next(iter(entry.subentries))
+    boite.mdp = "nouveau"
+    r = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "compte"), context={"source": SOURCE_RECONFIGURE, "subentry_id": ident}
+    )
+    r = await hass.config_entries.subentries.async_configure(r["flow_id"], {"password": "nouveau"})
+    assert r["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.comptes[AUTRE["username"]] == "nouveau"
+    hass.config_entries.async_remove_subentry(entry, ident)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert list(entry.runtime_data.comptes) == ["test@example.com"]
+    assert entry.runtime_data.memoire["comptes_lus"] == ["test@example.com"]
+
+
+async def test_memoire_de_la_0_1_0(hass, hass_storage, faux_gmail, maison):
+    entry = MockConfigEntry(
+        domain=c.DOMAIN, data={"username": "test@example.com", "password": "abcd abcd abcd abcd"}, options=OPTIONS
+    )
+    ancienne = {"historique_lu": True, "traites": {}, "importe": True}
+    hass_storage[f"{c.DOMAIN}.{entry.entry_id}"] = {"version": 1, "minor_version": 1, "key": "", "data": ancienne}
+    faux_gmail.recevoir(COLISSIMO, "Votre colis", "Colis 6A12345678901")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(maison.suivis) == 1
 
 
 def test_utf7():
