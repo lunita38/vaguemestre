@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.1.2
+
+- Carte : la fraîcheur des sources montre aussi les transporteurs dont les capteurs portent un nom anglais (UPS) ou un autre ordre de mots (DHL).
+- Carte : une source qui n'a encore aucun colis à relever est « En attente », et non plus en échec.
+
 ## 0.1.1
 
 - Plusieurs adresses Gmail : sur la page de l'intégration, « Ajouter une adresse Gmail ». Elles partagent les réglages, la liste, le compteur, les fusions et les commandes.
