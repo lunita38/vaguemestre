@@ -1,0 +1,80 @@
+fusionner:
+  fields:
+    numeros:
+      required: true
+      selector:
+        text:
+          multiple: true
+separer:
+  fields:
+    numero:
+      required: true
+      selector:
+        text:
+regrouper:
+  fields:
+    nom:
+      selector:
+        text:
+    numeros:
+      required: true
+      selector:
+        text:
+          multiple: true
+detacher:
+  fields:
+    numero:
+      required: true
+      selector:
+        text:
+fusionner_ligne:
+  fields:
+    ligne:
+      required: true
+      selector:
+        text:
+    numero:
+      required: true
+      selector:
+        text:
+suivre:
+  fields:
+    transporteur:
+      required: true
+      selector:
+        select:
+          options:
+            - { value: colis_prive, label: Colis Privé }
+            - { value: colisweb, label: Colisweb }
+            - { value: cainiao, label: Cainiao }
+            - { value: dhl, label: DHL }
+            - { value: dpd, label: DPD }
+            - { value: equick, label: Equick }
+            - { value: fedex, label: FedEx }
+            - { value: fourpx, label: 4PX }
+            - { value: gls, label: GLS }
+            - { value: gofo, label: GOFO }
+            - { value: laposte, label: La Poste / Colissimo / Chronopost }
+            - { value: mondial_relay, label: Mondial Relay }
+            - { value: nova_post, label: Nova Post }
+            - { value: paack, label: Paack }
+            - { value: sunyou, label: SunYou }
+            - { value: ups, label: UPS }
+            - { value: yunexpress, label: YunExpress }
+    numero:
+      required: true
+      selector:
+        text:
+    contenu:
+      selector:
+        text:
+relire:
+  fields:
+    jours:
+      default: 2
+      selector:
+        number:
+          min: 1
+          max: 14
+          mode: box
+importer:

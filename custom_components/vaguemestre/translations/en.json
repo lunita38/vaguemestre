@@ -1,0 +1,217 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Gmail account",
+        "description": "Vaguemestre only reads carrier emails. It needs a Google app password (16 letters), not your usual password: myaccount.google.com/apppasswords",
+        "data": {
+          "username": "Gmail address",
+          "password": "App password"
+        },
+        "data_description": {
+          "password": "It stays in Home Assistant."
+        }
+      },
+      "reglages": {
+        "title": "Settings",
+        "description": "Everything can be changed later with “Configure”.",
+        "data": {
+          "observation": "Observation mode",
+          "transporteurs_ignores": "Carriers to ignore",
+          "intervalle": "Check mail every",
+          "apres_lecture": "After reading an email",
+          "etiquette": "Gmail label",
+          "liste": "List for untracked parcels",
+          "compteur": "Counter of parcels to collect",
+          "notification": "New parcel notification"
+        },
+        "data_description": {
+          "observation": "Reads emails and logs what would be done, without adding or moving anything.",
+          "transporteurs_ignores": "All other known carriers are watched, including those added later.",
+          "etiquette": "Created in Gmail if missing.",
+          "liste": "Receives parcels the carrier cannot track.",
+          "notification": "Available variables: titre, message, transporteur, numeros, nom, disponible, sans_suivi."
+        }
+      },
+      "reauth_confirm": {
+        "title": "App password",
+        "description": "Gmail refused the connection for {compte}. Enter a new app password.",
+        "data": {
+          "password": "App password"
+        }
+      },
+      "reconfigure": {
+        "title": "App password",
+        "description": "New app password for {compte}.",
+        "data": {
+          "password": "App password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Gmail refused this address or app password.",
+      "cannot_connect": "Gmail is not responding. Try again in a few minutes.",
+      "dossier": "The “All Mail” folder is not visible. In Gmail on a computer: Settings > Labels > All Mail > Show in IMAP.",
+      "aucun_transporteur": "At least one carrier must remain.",
+      "etiquette_vide": "Give the label a name.",
+      "notification_invalide": "This action is not valid."
+    },
+    "abort": {
+      "already_configured": "This account is already configured.",
+      "reauth_successful": "Password saved.",
+      "reconfigure_successful": "Password saved."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "data": {
+          "observation": "Observation mode",
+          "transporteurs_ignores": "Carriers to ignore",
+          "intervalle": "Check mail every",
+          "apres_lecture": "After reading an email",
+          "etiquette": "Gmail label",
+          "liste": "List for untracked parcels",
+          "compteur": "Counter of parcels to collect",
+          "notification": "New parcel notification"
+        },
+        "data_description": {
+          "observation": "Reads emails and logs what would be done, without adding or moving anything.",
+          "transporteurs_ignores": "All other known carriers are watched, including those added later.",
+          "etiquette": "Created in Gmail if missing.",
+          "liste": "Receives parcels the carrier cannot track.",
+          "notification": "Available variables: titre, message, transporteur, numeros, nom, disponible, sans_suivi."
+        }
+      }
+    },
+    "error": {
+      "aucun_transporteur": "At least one carrier must remain.",
+      "etiquette_vide": "Give the label a name.",
+      "notification_invalide": "This action is not valid."
+    }
+  },
+  "selector": {
+    "apres_lecture": {
+      "options": {
+        "etiqueter_archiver": "Mark as read, label and archive",
+        "etiqueter": "Mark as read and label",
+        "rien": "Leave it untouched"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "regroupements": {
+        "name": "Groups"
+      },
+      "derniere_lecture": {
+        "name": "Last check"
+      },
+      "mails_non_reconnus": {
+        "name": "Unrecognised emails"
+      },
+      "journal": {
+        "name": "Log"
+      }
+    },
+    "button": {
+      "relever": {
+        "name": "Check mail"
+      }
+    }
+  },
+  "services": {
+    "fusionner": {
+      "name": "Merge trackings",
+      "description": "States that several numbers are the same parcel.",
+      "fields": {
+        "numeros": {
+          "name": "Numbers",
+          "description": "At least two tracking numbers."
+        }
+      }
+    },
+    "separer": {
+      "name": "Split trackings",
+      "description": "Undoes a merge.",
+      "fields": {
+        "numero": {
+          "name": "Number",
+          "description": "One of the merged numbers."
+        }
+      }
+    },
+    "regrouper": {
+      "name": "Group an order",
+      "description": "States that several parcels belong to the same order.",
+      "fields": {
+        "nom": {
+          "name": "Name",
+          "description": "Order name. Ignored if one of the parcels already has one."
+        },
+        "numeros": {
+          "name": "Numbers",
+          "description": "The tracking numbers of the order."
+        }
+      }
+    },
+    "detacher": {
+      "name": "Detach from an order",
+      "description": "Removes a parcel from its order and drops that name.",
+      "fields": {
+        "numero": {
+          "name": "Number",
+          "description": "The number to detach."
+        }
+      }
+    },
+    "fusionner_ligne": {
+      "name": "Merge an untracked line",
+      "description": "Gives the name of a list line to a tracked parcel, then removes the line.",
+      "fields": {
+        "ligne": {
+          "name": "Line",
+          "description": "The exact text of the line."
+        },
+        "numero": {
+          "name": "Number",
+          "description": "The matching tracked parcel."
+        }
+      }
+    },
+    "suivre": {
+      "name": "Track a parcel",
+      "description": "Tracks a parcel with its carrier, or puts it in the list when that is not possible.",
+      "fields": {
+        "transporteur": {
+          "name": "Carrier",
+          "description": "The parcel's carrier."
+        },
+        "numero": {
+          "name": "Number",
+          "description": "The tracking number."
+        },
+        "contenu": {
+          "name": "Contents",
+          "description": "What is in the parcel."
+        }
+      }
+    },
+    "relire": {
+      "name": "Read emails again",
+      "description": "Reads recent emails again, even those already handled.",
+      "fields": {
+        "jours": {
+          "name": "Days",
+          "description": "Number of days to read again."
+        }
+      }
+    },
+    "importer": {
+      "name": "Import the previous system",
+      "description": "Imports the input_text.colis_* helpers (merges, orders, pickup) without changing them.",
+      "fields": {}
+    }
+  }
+}
