@@ -1,0 +1,217 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Compte Gmail",
+        "description": "Vaguemestre lit seulement les mails des transporteurs. Il faut un « mot de passe d'application » Google (16 lettres), pas ton mot de passe habituel : myaccount.google.com/apppasswords",
+        "data": {
+          "username": "Adresse Gmail",
+          "password": "Mot de passe d'application"
+        },
+        "data_description": {
+          "password": "Il reste dans Home Assistant."
+        }
+      },
+      "reglages": {
+        "title": "Réglages",
+        "description": "Tout peut être changé plus tard avec « Configurer ».",
+        "data": {
+          "observation": "Mode observation",
+          "transporteurs_ignores": "Transporteurs à ignorer",
+          "intervalle": "Relever les mails toutes les",
+          "apres_lecture": "Après la lecture d'un mail",
+          "etiquette": "Étiquette Gmail",
+          "liste": "Liste des colis sans suivi",
+          "compteur": "Compteur des colis en pickup",
+          "notification": "Notification d'un nouveau colis"
+        },
+        "data_description": {
+          "observation": "Lit les mails et note dans le journal ce qui serait fait, sans rien ajouter ni déplacer.",
+          "transporteurs_ignores": "Tous les autres transporteurs reconnus sont surveillés, y compris ceux ajoutés plus tard.",
+          "etiquette": "Créée dans Gmail si elle n'existe pas.",
+          "liste": "Reçoit les colis que le transporteur ne permet pas de suivre.",
+          "notification": "Variables utilisables : titre, message, transporteur, numeros, nom, disponible, sans_suivi."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Mot de passe d'application",
+        "description": "Gmail a refusé la connexion de {compte}. Saisis un nouveau mot de passe d'application.",
+        "data": {
+          "password": "Mot de passe d'application"
+        }
+      },
+      "reconfigure": {
+        "title": "Mot de passe d'application",
+        "description": "Nouveau mot de passe d'application pour {compte}.",
+        "data": {
+          "password": "Mot de passe d'application"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Gmail refuse cette adresse ou ce mot de passe d'application.",
+      "cannot_connect": "Gmail ne répond pas. Réessaie dans quelques minutes.",
+      "dossier": "Le dossier « Tous les messages » n'est pas visible. Dans Gmail sur ordinateur : Paramètres > Libellés > Tous les messages > Afficher dans IMAP.",
+      "aucun_transporteur": "Il doit rester au moins un transporteur.",
+      "etiquette_vide": "Donne un nom à l'étiquette.",
+      "notification_invalide": "Cette action n'est pas valide."
+    },
+    "abort": {
+      "already_configured": "Ce compte est déjà configuré.",
+      "reauth_successful": "Mot de passe enregistré.",
+      "reconfigure_successful": "Mot de passe enregistré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Réglages",
+        "data": {
+          "observation": "Mode observation",
+          "transporteurs_ignores": "Transporteurs à ignorer",
+          "intervalle": "Relever les mails toutes les",
+          "apres_lecture": "Après la lecture d'un mail",
+          "etiquette": "Étiquette Gmail",
+          "liste": "Liste des colis sans suivi",
+          "compteur": "Compteur des colis en pickup",
+          "notification": "Notification d'un nouveau colis"
+        },
+        "data_description": {
+          "observation": "Lit les mails et note dans le journal ce qui serait fait, sans rien ajouter ni déplacer.",
+          "transporteurs_ignores": "Tous les autres transporteurs reconnus sont surveillés, y compris ceux ajoutés plus tard.",
+          "etiquette": "Créée dans Gmail si elle n'existe pas.",
+          "liste": "Reçoit les colis que le transporteur ne permet pas de suivre.",
+          "notification": "Variables utilisables : titre, message, transporteur, numeros, nom, disponible, sans_suivi."
+        }
+      }
+    },
+    "error": {
+      "aucun_transporteur": "Il doit rester au moins un transporteur.",
+      "etiquette_vide": "Donne un nom à l'étiquette.",
+      "notification_invalide": "Cette action n'est pas valide."
+    }
+  },
+  "selector": {
+    "apres_lecture": {
+      "options": {
+        "etiqueter_archiver": "Marquer comme lu, étiqueter et archiver",
+        "etiqueter": "Marquer comme lu et étiqueter",
+        "rien": "Ne pas y toucher"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "regroupements": {
+        "name": "Regroupements"
+      },
+      "derniere_lecture": {
+        "name": "Dernière lecture"
+      },
+      "mails_non_reconnus": {
+        "name": "Mails non reconnus"
+      },
+      "journal": {
+        "name": "Journal"
+      }
+    },
+    "button": {
+      "relever": {
+        "name": "Relever le courrier"
+      }
+    }
+  },
+  "services": {
+    "fusionner": {
+      "name": "Fusionner des suivis",
+      "description": "Indique que plusieurs numéros désignent le même colis.",
+      "fields": {
+        "numeros": {
+          "name": "Numéros",
+          "description": "Au moins deux numéros de suivi."
+        }
+      }
+    },
+    "separer": {
+      "name": "Séparer des suivis",
+      "description": "Annule la fusion d'un colis.",
+      "fields": {
+        "numero": {
+          "name": "Numéro",
+          "description": "Un des numéros fusionnés."
+        }
+      }
+    },
+    "regrouper": {
+      "name": "Regrouper une commande",
+      "description": "Indique que plusieurs colis font partie de la même commande.",
+      "fields": {
+        "nom": {
+          "name": "Nom",
+          "description": "Nom de la commande. Ignoré si un des colis en a déjà un."
+        },
+        "numeros": {
+          "name": "Numéros",
+          "description": "Les numéros de suivi de la commande."
+        }
+      }
+    },
+    "detacher": {
+      "name": "Détacher d'une commande",
+      "description": "Retire un colis de sa commande et lui enlève ce nom.",
+      "fields": {
+        "numero": {
+          "name": "Numéro",
+          "description": "Le numéro à détacher."
+        }
+      }
+    },
+    "fusionner_ligne": {
+      "name": "Fusionner une ligne sans suivi",
+      "description": "Donne le nom d'une ligne de la liste à un colis suivi, puis retire la ligne.",
+      "fields": {
+        "ligne": {
+          "name": "Ligne",
+          "description": "Le texte exact de la ligne."
+        },
+        "numero": {
+          "name": "Numéro",
+          "description": "Le colis suivi qui correspond."
+        }
+      }
+    },
+    "suivre": {
+      "name": "Suivre un colis",
+      "description": "Suit un colis chez son transporteur, ou le range dans la liste si ce n'est pas possible.",
+      "fields": {
+        "transporteur": {
+          "name": "Transporteur",
+          "description": "Le transporteur du colis."
+        },
+        "numero": {
+          "name": "Numéro",
+          "description": "Le numéro de suivi."
+        },
+        "contenu": {
+          "name": "Contenu",
+          "description": "Ce qu'il y a dans le colis."
+        }
+      }
+    },
+    "relire": {
+      "name": "Relire les mails",
+      "description": "Relit les mails récents, même déjà traités.",
+      "fields": {
+        "jours": {
+          "name": "Jours",
+          "description": "Nombre de jours à relire."
+        }
+      }
+    },
+    "importer": {
+      "name": "Importer l'ancien système",
+      "description": "Reprend les entrées input_text.colis_* (fusions, commandes, pickup) sans les modifier.",
+      "fields": {}
+    }
+  }
+}

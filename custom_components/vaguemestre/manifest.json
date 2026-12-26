@@ -1,0 +1,14 @@
+{
+  "domain": "vaguemestre",
+  "name": "Vaguemestre",
+  "after_dependencies": ["todo", "counter", "input_text", "parcel_aggregator"],
+  "codeowners": ["@lunita38"],
+  "config_flow": true,
+  "dependencies": ["http", "frontend", "imap", "websocket_api"],
+  "documentation": "https://github.com/lunita38/vaguemestre",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/lunita38/vaguemestre/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
