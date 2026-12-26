@@ -23,10 +23,18 @@ class FauxGmail:
         self.tous_visible = True
         self.sans_etiquette = False
         self.port = 0
+        self.premier_id = 1800000000000000000
+        self.autres: dict[str, FauxGmail] = {}
+
+    def autre_boite(self, adresse: str, mdp: str) -> "FauxGmail":
+        """Une seconde adresse, servie par le même serveur."""
+        boite = self.autres[adresse] = FauxGmail(mdp)
+        boite.premier_id += 10**9 * len(self.autres)
+        return boite
 
     def recevoir(self, *args, **kwargs) -> dict:
         n = len(self.mails) + 1
-        mail = {"uid": str(n * 7), "id": str(1800000000000000000 + n), "brut": fabriquer(*args, **kwargs)}
+        mail = {"uid": str(n * 7), "id": str(self.premier_id + n), "brut": fabriquer(*args, **kwargs)}
         mail |= {"etiquettes": {r"\Inbox"}, "lu": False}
         self.mails.append(mail)
         return mail
@@ -41,11 +49,14 @@ class FauxGmail:
 
     async def _client(self, r, w):
         w.write(b"* OK faux gmail\r\n")
+        boite = self
         while ligne := await r.readline():
             texte = ligne.decode().strip()
             tag, _, reste = texte.partition(" ")
             self.commandes.append(reste)
-            for sortie in self._repondre(tag, reste):
+            if reste.startswith("LOGIN"):
+                boite = self.autres.get(reste.split()[1].strip('"'), self)
+            for sortie in boite._repondre(tag, reste):
                 w.write(sortie if isinstance(sortie, bytes) else sortie.encode() + b"\r\n")
             await w.drain()
             if reste == "LOGOUT":

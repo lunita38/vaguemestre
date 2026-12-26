@@ -11,6 +11,8 @@ VERSION: str = json.loads((Path(__file__).parent / "manifest.json").read_text(en
 IMAP_SERVEUR = "imap.gmail.com"
 IMAP_PORT = 993
 
+SOUS_ENTREE_COMPTE = "compte"
+
 CONF_IGNORES = "transporteurs_ignores"
 CONF_INTERVALLE = "intervalle"
 CONF_OBSERVATION = "observation"

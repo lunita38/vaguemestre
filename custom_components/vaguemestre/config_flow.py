@@ -6,7 +6,15 @@ from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+    ConfigSubentryFlow,
+    OptionsFlow,
+    SubentryFlowResult,
+)
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -39,6 +47,8 @@ COMPTE = vol.Schema(
         vol.Required(CONF_PASSWORD): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
     }
 )
+
+MOT_DE_PASSE = vol.Schema({vol.Required(CONF_PASSWORD): COMPTE.schema[CONF_PASSWORD]})
 
 REGLAGES = vol.Schema(
     {
@@ -98,13 +108,16 @@ class VaguemestreConfigFlow(ConfigFlow, domain=c.DOMAIN):
 
     def __init__(self) -> None:
         self._compte: dict[str, Any] = {}
+        self._adresse: str | None = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        # Une seule entrée : les autres adresses s'y ajoutent, pour partager liste, compteur et fusions.
+        if self._async_current_entries():
+            return self.async_abort(reason="autre_adresse")
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input[CONF_USERNAME] = user_input[CONF_USERNAME].strip()
             await self.async_set_unique_id(user_input[CONF_USERNAME].lower())
-            self._abort_if_unique_id_configured()
             errors = await _verifier_compte(user_input)
             if not errors:
                 self._compte = user_input
@@ -129,25 +142,33 @@ class VaguemestreConfigFlow(ConfigFlow, domain=c.DOMAIN):
             errors=errors,
         )
 
-    async def _changer_compte(self, step: str, entry: ConfigEntry, user_input: dict[str, Any] | None):
+    async def _changer_compte(
+        self, step: str, entry: ConfigEntry, user_input: dict[str, Any] | None, adresse: str | None = None
+    ) -> ConfigFlowResult:
+        adresse = adresse or entry.data[CONF_USERNAME]
         errors: dict[str, str] = {}
         if user_input is not None:
-            compte = {CONF_USERNAME: entry.data[CONF_USERNAME], CONF_PASSWORD: user_input[CONF_PASSWORD]}
+            compte = {CONF_USERNAME: adresse, CONF_PASSWORD: user_input[CONF_PASSWORD]}
             errors = await _verifier_compte(compte)
             if not errors:
-                return self.async_update_reload_and_abort(entry, data=compte)
+                ajoute = next((s for s in entry.subentries.values() if s.data.get(CONF_USERNAME) == adresse), None)
+                if ajoute is None:
+                    return self.async_update_and_abort(entry, data=compte)
+                self.hass.config_entries.async_update_subentry(entry, ajoute, data=compte)
+                return self.async_abort(reason="reauth_successful")
         return self.async_show_form(
             step_id=step,
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): COMPTE.schema[CONF_PASSWORD]}),
-            description_placeholders={"compte": entry.data[CONF_USERNAME]},
+            data_schema=MOT_DE_PASSE,
+            description_placeholders={"compte": adresse},
             errors=errors,
         )
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        self._adresse = entry_data[CONF_USERNAME]
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._changer_compte("reauth_confirm", self._get_reauth_entry(), user_input)
+        return await self._changer_compte("reauth_confirm", self._get_reauth_entry(), user_input, self._adresse)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._changer_compte("reconfigure", self._get_reconfigure_entry(), user_input)
@@ -156,6 +177,44 @@ class VaguemestreConfigFlow(ConfigFlow, domain=c.DOMAIN):
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         return VaguemestreOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(cls, config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
+        return {c.SOUS_ENTREE_COMPTE: AutreCompteFlow}
+
+
+class AutreCompteFlow(ConfigSubentryFlow):
+    """Une adresse Gmail de plus. L'intégration se recharge seule ensuite."""
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        entry = self._get_entry()
+        if entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="pas_demarre")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            adresse = user_input[CONF_USERNAME] = user_input[CONF_USERNAME].strip()
+            if adresse.lower() in (a.lower() for a in entry.runtime_data.comptes):
+                return self.async_abort(reason="already_configured")
+            errors = await _verifier_compte(user_input)
+            if not errors:
+                return self.async_create_entry(title=adresse, data=user_input, unique_id=adresse.lower())
+        schema = self.add_suggested_values_to_schema(COMPTE, {CONF_USERNAME: (user_input or {}).get(CONF_USERNAME)})
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        errors: dict[str, str] = {}
+        compte = self._get_reconfigure_subentry()
+        if user_input is not None:
+            errors = await _verifier_compte(compte.data | user_input)
+            if not errors:
+                return self.async_update_and_abort(self._get_entry(), compte, data_updates=user_input)
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=MOT_DE_PASSE,
+            description_placeholders={"compte": compte.data[CONF_USERNAME]},
+            errors=errors,
+        )
 
 
 class VaguemestreOptionsFlow(OptionsFlow):

@@ -57,7 +57,7 @@
       "notification_invalide": "Cette action n'est pas valide."
     },
     "abort": {
-      "already_configured": "Ce compte est déjà configuré.",
+      "autre_adresse": "Vaguemestre est déjà installé. Pour lire une autre adresse, ouvre sa page dans Appareils et services, puis « Ajouter une adresse Gmail ».",
       "reauth_successful": "Mot de passe enregistré.",
       "reconfigure_successful": "Mot de passe enregistré."
     }
@@ -89,6 +89,45 @@
       "aucun_transporteur": "Il doit rester au moins un transporteur.",
       "etiquette_vide": "Donne un nom à l'étiquette.",
       "notification_invalide": "Cette action n'est pas valide."
+    }
+  },
+  "config_subentries": {
+    "compte": {
+      "initiate_flow": {
+        "user": "Ajouter une adresse Gmail",
+        "reconfigure": "Mot de passe d'application"
+      },
+      "entry_type": "Compte Gmail",
+      "step": {
+        "user": {
+          "title": "Ajouter une adresse Gmail",
+          "description": "Cette adresse partage les réglages, la liste, le compteur et les fusions de la première. Il lui faut son propre mot de passe d'application, créé avec ce compte Google : myaccount.google.com/apppasswords",
+          "data": {
+            "username": "Adresse Gmail",
+            "password": "Mot de passe d'application"
+          },
+          "data_description": {
+            "password": "Il reste dans Home Assistant."
+          }
+        },
+        "reconfigure": {
+          "title": "Mot de passe d'application",
+          "description": "Nouveau mot de passe d'application pour {compte}.",
+          "data": {
+            "password": "Mot de passe d'application"
+          }
+        }
+      },
+      "error": {
+        "invalid_auth": "Gmail refuse cette adresse ou ce mot de passe d'application.",
+        "cannot_connect": "Gmail ne répond pas. Réessaie dans quelques minutes.",
+        "dossier": "Le dossier « Tous les messages » n'est pas visible. Dans Gmail sur ordinateur : Paramètres > Libellés > Tous les messages > Afficher dans IMAP."
+      },
+      "abort": {
+        "already_configured": "Cette adresse est déjà configurée.",
+        "reconfigure_successful": "Mot de passe enregistré.",
+        "pas_demarre": "Vaguemestre n'est pas démarré. Réessaie quand il l'est."
+      }
     }
   },
   "selector": {

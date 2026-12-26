@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.1.1
+
+- Plusieurs adresses Gmail : sur la page de l'intégration, « Ajouter une adresse Gmail ». Elles partagent les réglages, la liste, le compteur, les fusions et les commandes.
+- Un colis annoncé à deux adresses n'est ajouté qu'une fois.
+- Une adresse en panne n'empêche pas de lire les autres. L'état de chacune est dans le capteur « Dernière lecture ».
+- La première lecture d'une adresse ajoutée n'agit jamais, même hors mode observation.
+
 ## 0.1.0
 
 Première version.

@@ -1,6 +1,6 @@
 /* Carte « Mes colis », livrée avec l'intégration Vaguemestre. */
 (() => {
-  const VERSION = "0.1.0";
+  const VERSION = "0.1.1";
   if (customElements.get("vaguemestre-card")) return;
 
   const VIDE = ["unknown", "unavailable", undefined, null, ""];

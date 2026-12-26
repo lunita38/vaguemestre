@@ -6,9 +6,9 @@ Le vaguemestre est la personne chargée de distribuer le courrier. Celui-ci lit 
 
 Il travaille avec [Parcel Aggregator](https://github.com/ha-parcel-integrations/ha-parcel-aggregator) et les intégrations de transporteurs de la même famille, qui font le suivi. Projet indépendant de cette famille.
 
-## Dernière version : 0.1.0
+## Dernière version : 0.1.1
 
-Première version : lecture de Gmail, 17 transporteurs, mode observation, fusions, commandes en plusieurs colis et carte « Mes colis ». Le détail est dans le [CHANGELOG](CHANGELOG.md).
+**Plusieurs adresses Gmail.** Sur la page de l'intégration, « Ajouter une adresse Gmail » : elle partage les réglages, la liste, le compteur et les fusions de la première. Un colis annoncé aux deux n'est ajouté qu'une fois. Le détail est dans le [CHANGELOG](CHANGELOG.md).
 
 ## Installation
 
@@ -17,6 +17,8 @@ Première version : lecture de Gmail, 17 transporteurs, mode observation, fusion
 3. Dans Gmail sur ordinateur, vérifie **Paramètres › Libellés › Tous les messages › Afficher dans IMAP**.
 4. Crée un [mot de passe d'application Google](https://myaccount.google.com/apppasswords) (la validation en deux étapes doit être active).
 5. **Paramètres › Appareils et services › Ajouter une intégration › Vaguemestre**, puis saisis l'adresse et ce mot de passe.
+
+6. Pour une autre adresse : sur la page de Vaguemestre, **Ajouter une adresse Gmail**. Refais les étapes 3 et 4 avec ce compte Google.
 
 L'intégration démarre en **mode observation** : elle lit les mails et note dans son journal ce qu'elle ferait, sans rien ajouter ni déplacer. Quand le journal te convient, décoche « Mode observation » dans **Configurer**.
 
@@ -47,7 +49,7 @@ type: custom:vaguemestre-card
 | Entité | Contenu |
 | --- | --- |
 | Regroupements | fusions et commandes, lues par la carte |
-| Dernière lecture | heure du dernier relevé de Gmail |
+| Dernière lecture | heure du dernier relevé de Gmail, et état de chaque adresse |
 | Mails non reconnus | mails de transporteurs sans numéro trouvé |
 | Journal | ce qui a été fait, ou ce qui l'aurait été en mode observation |
 | Relever le courrier | bouton pour lire Gmail tout de suite |
