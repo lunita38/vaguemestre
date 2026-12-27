@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.1.3
+
+- Carte : le code de retrait est affiché sur le colis quand l'intégration du transporteur le fournit (Vinted Go et InPost aujourd'hui). Il disparaît une fois le colis retiré.
+
 ## 0.1.2
 
 - Carte : la fraîcheur des sources montre aussi les transporteurs dont les capteurs portent un nom anglais (UPS) ou un autre ordre de mots (DHL).

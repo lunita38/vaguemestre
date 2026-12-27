@@ -6,9 +6,9 @@ Le vaguemestre est la personne chargée de distribuer le courrier. Celui-ci lit 
 
 Il travaille avec [Parcel Aggregator](https://github.com/ha-parcel-integrations/ha-parcel-aggregator) et les intégrations de transporteurs de la même famille, qui font le suivi. Projet indépendant de cette famille.
 
-## Dernière version : 0.1.2
+## Dernière version : 0.1.3
 
-La fraîcheur des sources, dans la carte, montre aussi UPS et DHL, et n'affiche plus d'échec quand un transporteur n'a encore aucun colis à relever. Le détail est dans le [CHANGELOG](CHANGELOG.md).
+La carte affiche le code de retrait d'un colis quand l'intégration du transporteur le fournit (Vinted Go et InPost aujourd'hui). Le détail est dans le [CHANGELOG](CHANGELOG.md).
 
 ## Installation
 
