@@ -37,8 +37,11 @@
     const S0 = states[ent('incoming_parcels')];
     if (!S0 || VIDE.includes(S0.state)) return hatchBox('Parcel Aggregator indisponible');
 
-    const list = k => list0(states, k);
-    const cnt = k => { const s = states[ent(k)]; return s && !['unavailable', 'unknown'].includes(s.state) ? Number(s.state) : 0; };
+    const AU_RELAIS = /(vous attend |est disponible ).{0,50}(relais|retrait|consigne|locker)/i;
+    const DEJA = list0(states, 'awaiting_pickup').concat(list0(states, 'en_route_to_pickup_point')).map(p => p.barcode);
+    const RELAIS = list0(states, 'incoming_parcels').filter(p => AU_RELAIS.test(p.raw_status || '') && !['delivered', 'returning', 'returned'].includes(p.status) && !DEJA.includes(p.barcode)).map(p => Object.assign({}, p, { status: 'at_pickup_point', pickup: true }));
+    const list = k => k === 'awaiting_pickup' ? list0(states, k).concat(RELAIS) : list0(states, k);
+    const cnt = k => { const s = states[ent(k)]; return s && !['unavailable', 'unknown'].includes(s.state) ? Number(s.state) + (k === 'awaiting_pickup' ? RELAIS.length : 0) : 0; };
     const merge = arr => {
       const m = {}; const out = [];
       arr.forEach(p => {

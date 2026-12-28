@@ -175,6 +175,27 @@ async def test_compteur_jamais_sous_le_capteur(hass, faux_gmail, maison):
     assert maison.compteur == "2"
 
 
+async def test_compteur_colis_redirige_vers_un_relais(hass, faux_gmail, maison):
+    """Après des échecs, Colis Privé garde le statut « problème » : seul son texte parle du relais."""
+    f = await installer(hass)
+
+    def annoncer(texte):
+        colis = {"barcode": "Q1", "status": "problem", "raw_status": texte}
+        hass.states.async_set(AG + "incoming_parcels", "1", {"parcels": [colis]})
+
+    annoncer("Votre colis va être livré dans un autre relais.")
+    await f.async_entretenir()
+    assert maison.compteur == "0"
+    annoncer("Votre colis vous attend au relais")
+    await f.async_entretenir()
+    await f.async_entretenir()
+    assert maison.compteur == "1"
+    maison.capteur("incoming_parcels", [])
+    maison.capteur("delivered_parcels", ["Q1"])
+    await f.async_entretenir()
+    assert maison.compteur == "0"
+
+
 async def test_etiquette_refusee_ne_perd_pas_le_colis(hass, faux_gmail, maison):
     f = await installer(hass)
     faux_gmail.sans_etiquette = True
