@@ -1,6 +1,6 @@
 /* Carte « Mes colis », livrée avec l'intégration Vaguemestre. */
 (() => {
-  const VERSION = "0.1.3";
+  const VERSION = "0.1.4";
   if (customElements.get("vaguemestre-card")) return;
 
   const VIDE = ["unknown", "unavailable", undefined, null, ""];
@@ -37,8 +37,15 @@
     const S0 = states[ent('incoming_parcels')];
     if (!S0 || VIDE.includes(S0.state)) return hatchBox('Parcel Aggregator indisponible');
 
-    const list = k => list0(states, k);
-    const cnt = k => { const s = states[ent(k)]; return s && !['unavailable', 'unknown'].includes(s.state) ? Number(s.state) : 0; };
+    const AU_RELAIS = /(vous attend |est disponible ).{0,50}(relais|retrait|consigne|locker)/i;
+    const DEJA = list0(states, 'awaiting_pickup').concat(list0(states, 'en_route_to_pickup_point')).map(p => p.barcode);
+    const RELAIS = list0(states, 'incoming_parcels').filter(p => AU_RELAIS.test(p.raw_status || '') && !['delivered', 'returning', 'returned'].includes(p.status) && !DEJA.includes(p.barcode)).map(p => Object.assign({}, p, { status: 'at_pickup_point', pickup: true }));
+    const EST_REMIS = /vous a (bien )?[ée]t[ée] (remis|livr[ée]|distribu[ée]|d[ée]livr[ée])/i;
+    const LIVRES0 = list0(states, 'delivered_parcels').map(p => p.barcode);
+    const remis = p => EST_REMIS.test(p.raw_status || '') && !['delivered', 'returning', 'returned'].includes(p.status);
+    const REMIS = list0(states, 'incoming_parcels').filter(p => remis(p) && !LIVRES0.includes(p.barcode)).map(p => { const h = p.history || []; return Object.assign({}, p, { status: 'delivered', delivered: true, delivered_at: p.delivered_at || (h.length ? h[h.length - 1].timestamp : null), pickup: /relais|retrait|consigne|locker/i.test(p.raw_status) }); });
+    const list = k => k === 'awaiting_pickup' ? list0(states, k).concat(RELAIS) : k === 'delivered_parcels' ? list0(states, k).concat(REMIS) : k === 'incoming_parcels' ? list0(states, k).filter(p => !remis(p)) : list0(states, k);
+    const cnt = k => { const s = states[ent(k)]; return s && !['unavailable', 'unknown'].includes(s.state) ? Number(s.state) + (k === 'awaiting_pickup' ? RELAIS.length : k === 'delivered_parcels' ? REMIS.length : k === 'incoming_parcels' ? list(k).length - list0(states, k).length : 0) : 0; };
     const merge = arr => {
       const m = {}; const out = [];
       arr.forEach(p => {
@@ -176,8 +183,11 @@
     const nxOk = nx && !['unknown', 'unavailable'].includes(nx.state);
     const upd = S0.last_updated ? fmtS(S0.last_updated) : '';
     const head = `<div style="border-radius:14px 14px 0 0;background:#546e7a;color:#fff;padding:12px 14px;position:relative;overflow:hidden"><div style="position:absolute;right:-4px;top:-10px;font-size:76px;opacity:.14">📦</div><div style="display:flex;align-items:center;gap:8px;position:relative"><div style="flex:1"><div style="font-size:17px;font-weight:800">📦 ${esc(cfg.titre || 'Mes colis')}</div><div style="font-size:11.5px;opacity:.88">Mis à jour le ${esc(upd)}</div></div><div data-v="refresh|${SRC.map(k => ent(k)).join(',')}" style="touch-action:manipulation;cursor:pointer;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.18);font-size:12px;font-weight:800;display:flex;gap:5px;align-items:center">${ic('mdi:refresh', 16, '#fff')}Actualiser</div></div></div>`;
-    const kpis = `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px">${kpi(cnt('incoming_parcels') - dup(['incoming_parcels']), 'En route', '#1e88e5, #64b5f6', '🚚') + kpi(cnt('awaiting_pickup') + cnt('en_route_to_pickup_point') - dup(['awaiting_pickup', 'en_route_to_pickup_point']), 'À retirer', '#fb8c00, #ffb74d', '🏪') + kpi(cnt('delivered_parcels') - (merge(list('delivered_parcels')).length - liv.length), 'Livrés', '#43a047, #81c784', '✅') + kpi(cnt('outgoing_parcels') + cnt('outgoing_delivered_parcels') - (merge(list('outgoing_parcels')).length + merge(list('outgoing_delivered_parcels')).length - out.length - outL.length), 'Envoyés', '#8e24aa, #ba68c8', '📤')}</div>`;
-    const next = `<div style="margin:0 10px 10px;padding:8px 10px;border-radius:10px;font-size:12.5px;background:color-mix(in srgb, ${BLU} 14%, var(--card-background-color))">🚚 Prochaine livraison : <b>${nxOk ? esc(fmtD(nx.state)) : 'aucune date annoncée'}</b></div>`;
+    const kpis = () => `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px">${kpi(enCours.length, 'En route', '#1e88e5, #64b5f6', '🚚') + kpi(pick.length, 'À retirer', '#fb8c00, #ffb74d', '🏪') + kpi(livF.length, 'Livrés', '#43a047, #81c784', '✅') + kpi(outAll.length, 'Envoyés', '#8e24aa, #ba68c8', '📤')}</div>`;
+    const fmtJ = iso => { const d = new Date(iso); return d.getHours() || d.getMinutes() ? fmtD(iso) : d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); };
+    const estJour = p => { const f = p.planned_to || p.planned_from; return p.status === 'out_for_delivery' || (!!f && p.status !== 'returning' && new Date(f).toDateString() === new Date().toDateString()); };
+    const duJour = enCours.filter(estJour);
+    const next = duJour.length ? '' : `<div style="margin:0 10px 10px;padding:8px 10px;border-radius:10px;font-size:12.5px;background:color-mix(in srgb, ${BLU} 14%, var(--card-background-color))">🚚 Prochaine livraison : <b>${nxOk ? esc(fmtJ(nx.state)) : 'aucune date annoncée'}</b></div>`;
     const inpS = 'padding:9px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font-size:13px';
     const carChips = `<div style="display:flex;flex-wrap:wrap;gap:6px">${CARS.concat(CARS_EN_PLUS.filter(x => hass.services && hass.services[x[0]] && hass.services[x[0]].track_parcel)).map(x => `<div data-v="pick|${x[0]}" data-car="${x[0]}" style="touch-action:manipulation;cursor:pointer;padding:7px 11px;border-radius:10px;font-size:12px;font-weight:800;border:1px solid var(--divider-color);${U.car === x[0] ? 'background:#546e7a;color:#fff' : 'color:var(--primary-text-color)'}">${x[1]}</div>`).join('')}</div>`;
     const form = `<div style="display:grid;gap:7px">${carChips}<input data-in="code" placeholder="Numéro de suivi" style="${inpS}"><input data-in="contents" placeholder="Contenu (facultatif)" style="${inpS}"><div data-v="add" style="touch-action:manipulation;cursor:pointer;text-align:center;padding:10px;border-radius:10px;background:#546e7a;color:#fff;font-size:13px;font-weight:800">Suivre ce colis</div></div>`;
@@ -203,8 +213,8 @@
     const nPick = cnt('awaiting_pickup') - dup(['awaiting_pickup']); const nCtr = states[COMPTEUR] ? Number(states[COMPTEUR].state) : null;
     const low = nCtr !== null && nCtr < nPick;
     if (low) alerts.push([RED, 'mdi:counter', 'Compteur « Colis en pickup » à ' + nCtr + ' alors que ' + nPick + ' colis attendent en point relais selon le capteur. À corriger.']);
-    const nLiv = enCours.filter(p => p.status === 'out_for_delivery').length;
-    if (nLiv) alerts.push([ORA, 'mdi:truck-delivery', nLiv + ' colis en cours de livraison aujourd’hui']);
+    const nLiv = duJour.length;
+    if (nLiv) { const hs = duJour.map(p => p.planned_from).filter(x => x && new Date(x).toDateString() === new Date().toDateString() && (new Date(x).getHours() || new Date(x).getMinutes())).sort((a, b) => new Date(a) - new Date(b)); alerts.push([ORA, 'mdi:truck-delivery', nLiv + (nLiv > 1 ? ' livraisons' : ' livraison') + ' aujourd’hui' + (hs.length ? ' · dès ' + new Date(hs[0]).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')]); }
     enCours.forEach(p => { const f = (p.history || []).filter(x => FAIL.test(x.raw_status || '')).pop(); if (f && NOW - new Date(f.timestamp).getTime() < 3 * 86400000) alerts.push([RED, 'mdi:alert-circle-outline', 'Échec de livraison (' + nameOf(p) + ') le ' + fmtS(f.timestamp)]); else if (!f && p.status === 'problem') alerts.push([RED, 'mdi:alert-circle-outline', 'Problème signalé (' + nameOf(p) + ') : ' + (p.raw_status || 'sans détail')]); });
     pick.forEach(p => { const d = Math.floor((NOW - (lastTs(p) || NOW)) / 86400000); if (d >= 3) alerts.push([d >= 5 ? RED : AMB, 'mdi:store-clock-outline', nameOf(p) + ' attend depuis ' + d + ' jours au point relais']); });
     const alertBox = alerts.length ? `<div style="margin:0 10px 10px;display:flex;flex-direction:column;gap:6px">${alerts.map(a => `<div style="display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;font-size:12.5px;font-weight:700;background:color-mix(in srgb, ${a[0]} 14%, var(--card-background-color));border:1px solid color-mix(in srgb, ${a[0]} 35%, transparent)">${ic(a[1], 18, a[0])}<span style="min-width:0;overflow-wrap:anywhere">${esc(a[2])}</span></div>`).join('')}</div>` : '';
@@ -251,7 +261,7 @@
     const barre = (c, i, t, d, b) => `<div style="margin:0 10px 10px;display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;font-size:12.5px;font-weight:700;background:color-mix(in srgb, ${c} 14%, var(--card-background-color));border:1px solid color-mix(in srgb, ${c} 35%, transparent)">${ic(i, 18, c)}<span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(t)}</span>${d ? `<div style="flex:none;display:flex">${btn('mdi:refresh', c, b, d)}</div>` : ''}</div>`;
     const infos = (U.version && U.version !== VERSION ? barre(BLU, 'mdi:update', 'La carte (' + VERSION + ') et l’intégration (' + U.version + ') n’ont pas la même version.', 'recharger', 'Recharger') : '')
       + (!MEM ? barre(RED, 'mdi:email-off-outline', 'Vaguemestre n’est pas configuré : fusions et commandes indisponibles.') : (MEM.attributes.observation ? barre(VIO, 'mdi:eye-outline', 'Mode observation : les mails sont lus, rien n’est ajouté.') : ''));
-    return `<div class="racine"><div style="border-radius:14px;overflow:hidden;background:var(--card-background-color);border:1px solid var(--divider-color)">${head}${kpis}${infos}${next}${errBox}${alertBox}${lockerBox}</div><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">`
+    return `<div class="racine"><div style="border-radius:14px;overflow:hidden;background:var(--card-background-color);border:1px solid var(--divider-color)">${head}${kpis()}${infos}${next}${errBox}${alertBox}${lockerBox}</div><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">`
       + (cache('cours') ? '' : sec('cours', true, 'mdi:truck-fast-outline', 'En cours', many(enCours, 'in', 'Aucun colis en route'), chip(BLU, enCours.length)))
       + (cache('relais') ? '' : sec('relais', true, 'mdi:store-marker-outline', 'À retirer / point relais', pickCounter + many(pick, 'pick', 'Rien à retirer'), chip(AMB, pick.length)))
       + (cache('livres') ? '' : sec('livres', true, 'mdi:package-variant-closed-check', 'Livrés récemment', perChips + many(livF, 'in', 'Aucun colis livré'), chip(GRN, livF.length)))
