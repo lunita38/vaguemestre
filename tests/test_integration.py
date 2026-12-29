@@ -190,8 +190,8 @@ async def test_compteur_colis_redirige_vers_un_relais(hass, faux_gmail, maison):
     await f.async_entretenir()
     await f.async_entretenir()
     assert maison.compteur == "1"
-    maison.capteur("incoming_parcels", [])
-    maison.capteur("delivered_parcels", ["Q1"])
+    f.memoire["pickup"]["Q1"] = f._jour()
+    annoncer("Votre colis vous a été remis au relais")
     await f.async_entretenir()
     assert maison.compteur == "0"
 

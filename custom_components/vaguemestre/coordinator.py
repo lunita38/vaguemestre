@@ -30,6 +30,7 @@ from .transporteurs import TRANSPORTEURS
 _LOGGER = logging.getLogger(__name__)
 _VIDES = (None, "", STATE_UNAVAILABLE, STATE_UNKNOWN)
 _AU_RELAIS = re.compile(r"(vous attend |est disponible ).{0,50}(relais|retrait|consigne|locker)", re.IGNORECASE)
+_REMIS = re.compile(r"vous a (bien )?[ée]t[ée] (remis|livr[ée]|distribu[ée]|d[ée]livr[ée])", re.IGNORECASE)
 _LIGNE_AUTO = re.compile(
     r"^[🏠📍] (.* )?(" + "|".join(re.escape(t.nom) for t in TRANSPORTEURS.values()) + r") (?P<numero>[A-Z0-9]+)$"
 )
@@ -155,15 +156,15 @@ class Vaguemestre(DataUpdateCoordinator[datetime]):
                     trouves.append(str(colis["barcode"]))
         return list(dict.fromkeys(trouves))
 
-    def _au_relais(self) -> list[str]:
-        """Colis que le transporteur dit arrivés au relais sans changer leur statut (Colis Privé après un échec)."""
+    def _selon_texte(self, motif: re.Pattern[str]) -> list[str]:
+        """Colis dont seul le texte dit où ils en sont : Colis Privé garde « problème » après un échec."""
         etat = self.hass.states.get(c.ENTRANTS)
         return [
             str(colis["barcode"])
             for colis in (etat.attributes.get("parcels") or [] if etat else [])
             if colis.get("barcode")
             and colis.get("status") not in ("delivered", "returning", "returned")
-            and _AU_RELAIS.search(colis.get("raw_status") or "")
+            and motif.search(colis.get("raw_status") or "")
         ]
 
     def suivis(self) -> set[str]:
@@ -321,7 +322,7 @@ class Vaguemestre(DataUpdateCoordinator[datetime]):
     def _memoriser_pickup(self, lu: Lecture) -> None:
         if lu.etat not in (DISPO, LIVRE):
             return
-        livres = self._numeros(c.LIVRES, c.SORTANTS_LIVRES)
+        livres = [*self._numeros(c.LIVRES, c.SORTANTS_LIVRES), *self._selon_texte(_REMIS)]
         for n in lu.numeros:
             self.memoire["pickup"].pop(n, None)
             if lu.etat == DISPO and n not in livres:
@@ -420,7 +421,7 @@ class Vaguemestre(DataUpdateCoordinator[datetime]):
         compteur = self.hass.states.get(self.compteur) if self.compteur else None
         if not capteur or capteur.state in _VIDES or not compteur or compteur.state in _VIDES:
             return False
-        livres = self._numeros(c.LIVRES)
+        livres = [*self._numeros(c.LIVRES), *self._selon_texte(_REMIS)]
         coches = " ".join(ligne["summary"] for ligne in lignes if ligne["status"] == "completed")
         limite = self._jour(c.JOURS_PICKUP)
         pickup = {
@@ -428,7 +429,7 @@ class Vaguemestre(DataUpdateCoordinator[datetime]):
             for n, jour in self.memoire["pickup"].items()
             if n not in livres and n not in coches and jour >= limite
         }
-        a_retirer = [*self._numeros(c.A_RETIRER), *self._au_relais()]
+        a_retirer = [*self._numeros(c.A_RETIRER), *self._selon_texte(_AU_RELAIS)]
         attendus = list(dict.fromkeys([*a_retirer, *pickup]))
         avant = self.memoire["comptes"]
         ecart = len(set(attendus) - set(avant)) - len(set(avant) - set(attendus))

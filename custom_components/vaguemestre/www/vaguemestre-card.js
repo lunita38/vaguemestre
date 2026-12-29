@@ -40,8 +40,12 @@
     const AU_RELAIS = /(vous attend |est disponible ).{0,50}(relais|retrait|consigne|locker)/i;
     const DEJA = list0(states, 'awaiting_pickup').concat(list0(states, 'en_route_to_pickup_point')).map(p => p.barcode);
     const RELAIS = list0(states, 'incoming_parcels').filter(p => AU_RELAIS.test(p.raw_status || '') && !['delivered', 'returning', 'returned'].includes(p.status) && !DEJA.includes(p.barcode)).map(p => Object.assign({}, p, { status: 'at_pickup_point', pickup: true }));
-    const list = k => k === 'awaiting_pickup' ? list0(states, k).concat(RELAIS) : list0(states, k);
-    const cnt = k => { const s = states[ent(k)]; return s && !['unavailable', 'unknown'].includes(s.state) ? Number(s.state) + (k === 'awaiting_pickup' ? RELAIS.length : 0) : 0; };
+    const EST_REMIS = /vous a (bien )?[ée]t[ée] (remis|livr[ée]|distribu[ée]|d[ée]livr[ée])/i;
+    const LIVRES0 = list0(states, 'delivered_parcels').map(p => p.barcode);
+    const remis = p => EST_REMIS.test(p.raw_status || '') && !['delivered', 'returning', 'returned'].includes(p.status);
+    const REMIS = list0(states, 'incoming_parcels').filter(p => remis(p) && !LIVRES0.includes(p.barcode)).map(p => { const h = p.history || []; return Object.assign({}, p, { status: 'delivered', delivered: true, delivered_at: p.delivered_at || (h.length ? h[h.length - 1].timestamp : null), pickup: /relais|retrait|consigne|locker/i.test(p.raw_status) }); });
+    const list = k => k === 'awaiting_pickup' ? list0(states, k).concat(RELAIS) : k === 'delivered_parcels' ? list0(states, k).concat(REMIS) : k === 'incoming_parcels' ? list0(states, k).filter(p => !remis(p)) : list0(states, k);
+    const cnt = k => { const s = states[ent(k)]; return s && !['unavailable', 'unknown'].includes(s.state) ? Number(s.state) + (k === 'awaiting_pickup' ? RELAIS.length : k === 'delivered_parcels' ? REMIS.length : k === 'incoming_parcels' ? list(k).length - list0(states, k).length : 0) : 0; };
     const merge = arr => {
       const m = {}; const out = [];
       arr.forEach(p => {
