@@ -10,6 +10,7 @@ Il travaille avec [Parcel Aggregator](https://github.com/ha-parcel-integrations/
 
 Dans la carte, les livraisons du jour tiennent sur une seule ligne, avec l'heure si le transporteur la donne. Le détail est dans le [CHANGELOG](CHANGELOG.md).
 - Un colis redirigé vers un point relais après des échecs de livraison est rangé dans « À retirer » et compté, même si le transporteur (Colis Privé) laisse le statut « problème ». Une fois remis, il passe dans « Livrés ».
+- Carte : les tuiles du haut reprennent les chiffres des catégories dépliables. « Livrés » suit la période choisie.
 
 ## Installation
 
